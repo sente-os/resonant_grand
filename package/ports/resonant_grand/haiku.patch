@@ -1,0 +1,801 @@
+diff --git a/app/studio/art.cpp b/app/studio/art.cpp
+index c0908da..fa90533 100644
+--- a/app/studio/art.cpp
++++ b/app/studio/art.cpp
+@@ -1,4 +1,9 @@
+ #include "window.hpp"
++#include <BitmapStream.h>
++#include <File.h>
++#include <TranslatorFormats.h>
++#include <TranslatorRoster.h>
++#include <stdexcept>
+ 
+ namespace studio {
+ void Canvas::box(float x,float y,float w,float h,Col c){
+@@ -32,12 +37,7 @@ void Canvas::poly(std::initializer_list<Pt> pts,Col c){
+ }
+ void Canvas::text(const Str& s,float x,float y,float w,float h,float size,Col c,int align,int weight,const wchar_t* font){
+     if(s.empty()||w<1)return;
+-    gp::Font f(font,size,weight,gp::UnitPixel);
+-    gp::StringFormat fmt;fmt.SetAlignment(gp::StringAlignment(align));
+-    fmt.SetLineAlignment(gp::StringAlignmentCenter);fmt.SetFormatFlags(gp::StringFormatFlagsNoWrap);
+-    fmt.SetTrimming(gp::StringTrimmingEllipsisCharacter);
+-    gp::SolidBrush b{gp::Color(c)};
+-    g.DrawString(s.c_str(),int(s.size()),&f,Rect(x,y,w,h),&fmt,&b);
++    g.DrawText(s,font,size,weight,align,Rect(x,y,w,h),c);
+ }
+ void Canvas::tag(const Str& s,float x,float y,float w,float h,Col c,int align,float size){
+     text(s,x,y,w,h,size,c,align,0,L"Consolas");
+@@ -176,7 +176,10 @@ std::unique_ptr<gp::Bitmap> plate(){
+     return b;
+ }
+ void png(gp::Bitmap& image,const fs::path& path){
+-    CLSID pngClass={0x557cf406,0x1a04,0x11d3,{0x9a,0x73,0,0,0xf8,0x1e,0xf3,0x2e}};
+-    if(image.Save(path.c_str(),&pngClass,nullptr)!=gp::Ok)throw std::runtime_error("PNG failed");
++    BBitmapStream stream(image.be());
++    BFile file(path.c_str(),B_CREATE_FILE|B_ERASE_FILE|B_WRITE_ONLY);
++    const auto status=BTranslatorRoster::Default()->Translate(&stream,nullptr,nullptr,&file,B_PNG_FORMAT);
++    BBitmap* kept=nullptr;stream.DetachBitmap(&kept); // still the caller's
++    if(status!=B_OK)throw std::runtime_error("PNG failed");
+ }
+ }
+diff --git a/app/studio/checks.cpp b/app/studio/checks.cpp
+index d2be3db..c2a9493 100644
+--- a/app/studio/checks.cpp
++++ b/app/studio/checks.cpp
+@@ -17,8 +17,7 @@ int selftest(const fs::path& dir){
+         c.round(4,4,248,248,53,0xff1a1c1a,0xff514639);logo(c,46,46,5);}
+         png(b,dir/"logo.png");
+     }
+-    s.readLanguage(dir);
+-    s.switchLanguage(false);
++    s.deviceLabels();
+     s.snapshot(dir/"ui.png");
+     s.mouse(437,423,true);s.mouseUp();s.snapshot(dir/"workshop.png");
+     auto click=[&](float x,float y){s.mouse(x*s.workshopX,146+y*s.workshopY,true);s.mouseUp();};
+@@ -41,28 +40,47 @@ int selftest(const fs::path& dir){
+         check(s.pick(44,110)==None,"Modal shields transport");
+     }
+     s.dialog=0;s.roll=true;s.snapshot(dir/"roll.png");s.roll=false;
+-    check(s.pick(903,37)==Russian&&s.pick(946,37)==English,"Language switch hit regions");
+-    const auto demoTrack=s.music;
+-    s.change(Knob+11,.103,true);
+-    s.inputs.emplace_back(L"Keyboard 01");
+-    s.mouse(946,37,true);s.mouseUp();
+-    check(s.english&&s.trackTitle(s.music)==L"Étude   ·   Demo"&&s.inputs.front()==L"Off"&&
+-          s.inputs[1]==L"Keyboard 01"&&s.music==demoTrack&&s.settings.damperTime==.103,
+-          "Switch to English without resetting instrument, MIDI or transport");
+-    s.english=false;s.readLanguage(dir);
+-    check(s.english&&s.audioDevices.front()==L"Default output","Reload saved English preference");
+-    s.applyPreset(0);
+     s.snapshot(dir/"ui-en.png");
+     for(auto [id,path]:{std::pair{Info,"help-en.png"},{Browse,"library-en.png"},{Devices,"devices-en.png"},{Bounce,"export-en.png"}}){
+         s.dialog=id;s.snapshot(dir/path);
+     }
+     s.dialog=0;s.roll=true;s.snapshot(dir/"roll-en.png");s.roll=false;
+     s.section=1;s.snapshot(dir/"acoustics-en.png");s.section=2;s.snapshot(dir/"setup-en.png");s.section=0;
+-    s.mouse(903,37,true);s.mouseUp();
+-    check(!s.english&&s.inputs.front()==L"Отключён"&&s.errorText(L"No notes in MIDI file")==L"В файле MIDI нет нот",
+-          "Switch back to Russian including messages");
+-    s.english=true;s.readLanguage(dir);
+-    check(!s.english,"Reload saved Russian preference");
++    for(float k:{1.f,1.4305f}){
++        // Painting only what changed must leave what painting it all does, but
++        // for how a curve's edge is rounded where the clipping cuts it.
++        const int w=int(W*k),h=int(H*k);
++        const BRegion all(BRect(0,0,w-1,h-1));
++        gp::Bitmap kept(w,h);gp::Drawing shown;
++        bool same=true;double part=0;int frames=0;
++        auto step=[&]{
++            gp::Drawing next;
++            {gp::Graphics g(next);g.Clear(0xff0f1110);g.ScaleTransform(k,k);Canvas c(g);s.draw(c);}
++            BRegion changed=next.changed(shown);changed.IntersectWith(&all);
++            next.paint(kept,changed);
++            gp::Bitmap whole(w,h);next.paint(whole,all);
++            const auto* a=static_cast<const uint32*>(kept.be()->Bits());
++            const auto* b=static_cast<const uint32*>(whole.be()->Bits());
++            for(int32 i=0;same&&i<kept.be()->BitsLength()/4;++i)for(int c=0;c<24;c+=8)
++                same=same&&std::abs(int(a[i]>>c&255)-int(b[i]>>c&255))<=8;
++            for(int32 i=0;i<changed.CountRects();++i)part+=(changed.RectAt(i).Width()+1)*(changed.RectAt(i).Height()+1)/double(w*h);
++            ++frames;shown=std::move(next);
++        };
++        step();step();
++        for(int key:{28,48,61,64,67,90}){s.live.keys[key]=90;s.glow[key]=1;step();}
++        for(int i=0;i<12;++i){for(auto& g:s.glow)g*=.86f;s.displayL=.3f/(i+1);s.live.position=i/12.;step();}
++        for(int key:{28,48,61,64,67,90})s.live.keys[key]=0;
++        for(auto& g:s.glow)g=0;
++        step();
++        for(int id:{int(Play),int(Bounce),int(Knob),int(Browse),int(Seek),int(SlotA),0}){s.hot=id;step();}
++        for(int key:{40,61}){s.hoverKey=key;step();}
++        s.hoverKey=-1;s.live.position=0;s.displayL=0;
++        s.roll=true;step();s.live.position=.2;step();s.live.position=0;s.roll=false;step();
++        for(int id:{int(Browse),int(Devices),int(Info),0}){s.dialog=id;step();}
++        s.workshop.open=true;step();s.workshop.open=false;step();
++        check(same,"Painting what changed is painting it all");
++        log<<"    "<<int(100*part/frames)<<"% of the window a frame"<<std::endl;
++    }
+     for(int i=0;i<int(library().size());++i){
+         s.applyPreset(i);s.writePreset(dir/"test.rgp");s.applyPreset(i+1);s.load(dir/"test.rgp");
+         check(s.selected==i&&s.settings.hardness==library()[i].settings.hardness,"RGP save and load");
+diff --git a/app/studio/engine.cpp b/app/studio/engine.cpp
+index e540103..00afcb6 100644
+--- a/app/studio/engine.cpp
++++ b/app/studio/engine.cpp
+@@ -1,52 +1,10 @@
+-#define WIN32_LEAN_AND_MEAN
+-#define NOMINMAX
+-#include <windows.h>
+-#include <mmsystem.h>
++#include "../haiku/platform.hpp"
+ #include "studio.hpp"
+ #include <cmath>
+ 
+ namespace studio {
+ namespace {
+-constexpr int capacity=1024;
+-struct Output {
+-    HWAVEOUT wave{};
+-    HANDLE ready=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+-    WAVEHDR buffers[4]{};
+-    short pcm[4][capacity*2]{};
+-    int head{};
+-    ~Output(){
+-        if(wave){
+-            waveOutReset(wave);
+-            for(auto& h:buffers)if(h.dwFlags&WHDR_PREPARED)waveOutUnprepareHeader(wave,&h,sizeof h);
+-            waveOutClose(wave);
+-        }
+-        if(ready)CloseHandle(ready);
+-    }
+-    bool open(int device,int n,int rate){
+-        WAVEFORMATEX fmt{WAVE_FORMAT_PCM,2,DWORD(rate),DWORD(rate*4),4,16,0};
+-        if(!ready||waveOutOpen(&wave,device<0?WAVE_MAPPER:UINT(device),&fmt,
+-                               DWORD_PTR(ready),0,CALLBACK_EVENT))return false;
+-        for(int i=0;i<4;++i){
+-            auto& h=buffers[i];h.lpData=reinterpret_cast<LPSTR>(pcm[i]);h.dwBufferLength=n*4;
+-            if(waveOutPrepareHeader(wave,&h,sizeof h))return false;
+-        }
+-        return true;
+-    }
+-};
+-struct MidiOut {
+-    HMIDIOUT port{};
+-    int id=-1;
+-    void silence(){if(port)midiOutReset(port);}
+-    void close(){if(port){silence();midiOutClose(port);}port=nullptr;id=-1;}
+-    ~MidiOut(){close();}
+-    bool open(int dev){
+-        if(dev==id)return true;
+-        close();
+-        if(dev<0)return true;
+-        if(midiOutOpen(&port,UINT(dev),0,0,CALLBACK_NULL)){port=nullptr;return false;}
+-        id=dev;return true;
+-    }
+-};
++constexpr int capacity=host::Output::capacity;
+ }
+ // The driver callback only does fixed bounded work. Keep the note-on pitch
+ // for note-off even if a player transposes while the key is held.
+@@ -97,12 +55,12 @@ void Live::devices(int audio,int out,int frames,int threads,int mode){
+ }
+ 
+ void Live::process(Settings settings){
+-    SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_ABOVE_NORMAL);
+-    std::unique_ptr<Output> wav;
+-    MidiOut midi;
++    set_thread_priority(find_thread(nullptr),B_URGENT_DISPLAY_PRIORITY);
++    std::unique_ptr<host::Output> wav;
++    host::MidiOut midi;
+     std::unique_ptr<grand::Piano> piano;
+     std::vector<Command> cmds;cmds.reserve(256);
+-    int frames=256,threads=4,output=-1,mode=1,liveRate=modes[1].rate;
++    int frames=256,threads=4,mode=1,liveRate=modes[1].rate;
+     double regionStart=0,regionEnd=1;
+     double cursor=0;
+     Music song;
+@@ -126,8 +84,8 @@ void Live::process(Settings settings){
+     };
+     auto startDevice=[&]{
+         wav.reset();deviceState=0;if(headless)return;
+-        wav=std::make_unique<Output>();
+-        if(!wav->open(output,frames,liveRate)){wav.reset();deviceState=-1;}
++        wav=std::make_unique<host::Output>();
++        if(!wav->open(frames,liveRate)){wav.reset();deviceState=-1;}
+         else deviceState=1;
+     };
+     auto silence=[&]{
+@@ -155,8 +113,7 @@ void Live::process(Settings settings){
+         } else return;
+         e.apply(*piano);
+         if(midi.port && send){
+-            const DWORD d=midiWord(e,outChannel.load());
+-            if(midiOutShortMsg(midi.port,d))midiFault=1;
++            midi.send(midiWord(e,outChannel.load()));
+         }
+     };
+     auto locate=[&](double to,bool retrigger){
+@@ -181,12 +138,11 @@ void Live::process(Settings settings){
+     startDevice();revoice();
+     float l[capacity],r[capacity];
+     auto deadline=Clock::now();
+-    int populated=0;
+     double ratio=0;
+     float smooth=volume.load()/.68f;
+     while(running){
+-        if(wav && (wav->buffers[wav->head].dwFlags&WHDR_INQUEUE)){
+-            if(WaitForSingleObject(wav->ready,200)==WAIT_TIMEOUT){
++        if(wav && wav->full()){
++            if(!wav->wait(2000000)){
+                 wav.reset();deviceState=-1;
+             }
+             continue;
+@@ -218,10 +174,10 @@ void Live::process(Settings settings){
+             case Command::Stop:play=false;locate(0,false);break;
+             case Command::Device:
+                 silence();
+-                output=c.a;frames=std::clamp(c.c,64,capacity);threads=int(c.amount);
++                frames=std::clamp(c.c,64,capacity);threads=int(c.amount);
+                 mode=c.mode;liveRate=modes[mode].rate;underruns=0;
+                 midiFault=headless?0:midi.open(c.b)?0:1;
+-                startDevice();revoice();populated=0;
++                startDevice();revoice();
+                 if(play)locate(cursor,true);
+                 break;
+             }
+@@ -281,8 +237,8 @@ void Live::process(Settings settings){
+             const float a=l[i]*smooth,b=r[i]*smooth;
+             pl=std::max(pl,std::abs(a));pr=std::max(pr,std::abs(b));
+             if(wav&&!muted){
+-                wav->pcm[wav->head][i*2]=short(std::clamp(a,-1.f,1.f)*32767);
+-                wav->pcm[wav->head][i*2+1]=short(std::clamp(b,-1.f,1.f)*32767);
++                wav->slot()[i*2]=short(std::clamp(a,-1.f,1.f)*32767);
++                wav->slot()[i*2+1]=short(std::clamp(b,-1.f,1.f)*32767);
+             }
+         }
+         const float fall=std::exp(-frames/(.20f*liveRate));
+@@ -291,11 +247,7 @@ void Live::process(Settings settings){
+         ratio=.93*ratio+.07*std::chrono::duration<double>(Clock::now()-begin).count()/period.count();
+         load=float(ratio);
+         if(wav){
+-            const auto i=wav->head;
+-            if(populated>=4 && !(wav->buffers[(i+3)%4].dwFlags&WHDR_INQUEUE))++underruns;
+-            if(waveOutWrite(wav->wave,&wav->buffers[i],sizeof(WAVEHDR))){
+-                wav.reset();deviceState=-1;
+-            } else {wav->head=(i+1)%4;populated=std::min(4,populated+1);}
++            wav->submit();underruns+=wav->missed();
+         } else {
+             // With no audio endpoint the transport can still drive MIDI OUT.
+             deadline=std::max(begin,deadline)+std::chrono::duration_cast<Clock::duration>(period);
+diff --git a/app/studio/events.cpp b/app/studio/events.cpp
+index 8bfd1cc..318325a 100644
+--- a/app/studio/events.cpp
++++ b/app/studio/events.cpp
+@@ -8,11 +8,6 @@ namespace studio {
+ namespace {
+ constexpr int ccs[]={67,66,64};
+ constexpr std::wstring_view mapping=L"AWSEDFTGYHUJKOLP";
+-void CALLBACK receiveMidi(HMIDIIN,UINT kind,DWORD_PTR userdata,DWORD_PTR data,DWORD_PTR stamp){
+-    auto* input=reinterpret_cast<MidiInput*>(userdata);
+-    if(kind==MIM_DATA||kind==MIM_MOREDATA)input->receive(unsigned(data),unsigned(stamp));
+-    else if(kind==MIM_ERROR)input->overflow=true;
+-}
+ static double roundTo(double value,double step){const double scale=std::round(1./step);return std::round(value*scale)/scale;}
+ static std::wstring unicode(const char* txt){
+     std::wstring out;
+@@ -34,27 +29,6 @@ void Studio::deviceLabels(){
+     label(inputs,tr(L"Отключён",L"Off"));
+     label(outputs,tr(L"Отключён",L"Off"));
+ }
+-void Studio::readLanguage(const fs::path& folder){
+-    languageFile=folder/L".cache"/L"studio"/L"language.txt";
+-    std::ifstream in(languageFile);
+-    std::string choice;
+-    english=bool(in>>choice)&&choice=="en";
+-    deviceLabels();
+-}
+-void Studio::switchLanguage(bool useEnglish){
+-    if(english==useEnglish)return;
+-    english=useEnglish;
+-    deviceLabels();
+-    notice.clear();noticeEnd=0;
+-    invalidate();
+-    if(languageFile.empty())return;
+-    std::error_code ec;
+-    fs::create_directories(languageFile.parent_path(),ec);
+-    std::ofstream out(languageFile);
+-    out<<(english?"en":"ru")<<'\n';
+-    out.close();
+-    if(ec||!out)msg(tr(L"Язык изменён только для этого сеанса",L"Language changed for this session only"));
+-}
+ Str Studio::errorText(Str detail)const{
+     if(english)return detail;
+     static constexpr Text messages[]={
+@@ -88,7 +62,7 @@ void Studio::resize(int w,int h){
+     scale=std::max(.01f,std::min(w/W,h/H));
+     ox=(w-W*scale)/2;oy=(h-H*scale)/2;
+ }
+-void Studio::invalidate(){if(window)InvalidateRect(window,nullptr,FALSE);}
++void Studio::invalidate(){if(window)window->invalidate();}
+ void Studio::msg(Str text,double seconds){notice=std::move(text);noticeEnd=now()+seconds;invalidate();}
+ void Studio::commit(){if(!testing)live.instrument(settings);}
+ void Studio::applyVoicing(const grand::Voicing& v){
+@@ -185,35 +159,28 @@ void Studio::key(int vk,bool down){
+     if(vk<0||vk>255)return;
+     if(!down){
+         if(held[vk]){inputEvent(128,held[vk]-1,0);held[vk]=0;}
+-        if(vk==VK_SPACE&&pedalKey){inputEvent(176,64,pedals[2]?127:0);pedalKey=false;}
++        if(vk==host::Space&&pedalKey){inputEvent(176,64,pedals[2]?127:0);pedalKey=false;}
+         return;
+     }
+-    if(vk==VK_ESCAPE){
++    if(vk==host::Escape){
+         if(popup)popup=0;
+         else if(dialog)dialog=0;
+         else if(workshop.open&&!roll)workshop.open=false;
+         else allOff();
+         invalidate();return;
+     }
+-    if(GetKeyState(VK_CONTROL)&0x8000){
+-        if(vk=='O')activate(MidiOpen);
+-        if(vk=='S')activate(MidiSave);
+-        if(vk=='R')activate(Rec);
+-        if(vk=='E')activate(Bounce);
+-        return;
+-    }
+     if(dialog&&dialog!=Browse)return;
+-    if(vk==VK_TAB){activate(slotB?SlotA:SlotB);return;}
+-    if(vk==VK_RETURN){if(dialog==Browse)dialog=0;else activate(Play);return;}
+-    if(vk==VK_SPACE){if(!pedalKey){pedalKey=true;inputEvent(176,64,127);}return;}
++    if(vk==host::Tab){activate(slotB?SlotA:SlotB);return;}
++    if(vk==host::Return){if(dialog==Browse)dialog=0;else activate(Play);return;}
++    if(vk==host::Space){if(!pedalKey){pedalKey=true;inputEvent(176,64,127);}return;}
+     if(vk=='Z'||vk=='X'){activate(vk=='Z'?OctDown:OctUp);return;}
+-    if(vk==VK_LEFT||vk==VK_RIGHT){activate(vk==VK_LEFT?Previous:Next);return;}
++    if(vk==host::Left||vk==host::Right){activate(vk==host::Left?Previous:Next);return;}
+     auto i=mapping.find(wchar_t(vk));
+     if(i==Str::npos||held[vk])return;
+     int n=octave+int(i)+transpose;
+     if(n<(settings.extendedBass?17:21)||n>108)return;
+     held[vk]=n+1;
+-    inputEvent(144,n,(GetKeyState(VK_SHIFT)&0x8000)?std::min(127,velocity+32):velocity);
++    inputEvent(144,n,(host::shift())?std::min(127,velocity+32):velocity);
+ }
+ void Studio::setLoop(double from,double to){
+     loopFrom=from;loopTo=to;
+@@ -232,7 +199,7 @@ void Studio::mouse(float x,float y,bool down){
+     if(id==WorkArea){
+         auto v=settings.voicing;
+         workshop.down(x/workshopX,(y-146)/workshopY,v);applyVoicing(v);
+-        if(workshop.grab>=0){drag=id;if(window)SetCapture(window);}
++        if(workshop.grab>=0){drag=id;}
+         invalidate();return;
+     }
+     if(id==Keys||id==Seek||id==Volume||id==Tempo||(id>=Knob&&id<Knob+18)){
+@@ -240,10 +207,10 @@ void Studio::mouse(float x,float y,bool down){
+         if(id==Seek&&recording)return;
+         drag=id;dragX=x;dragY=y;
+         if(id==Seek){
+-            marking=(GetKeyState(VK_SHIFT)&0x8000)!=0;
++            marking=host::shift();
+             dragStart=std::clamp(double((x-dragBox.X)/dragBox.Width),0.,1.);
+         }else if(id!=Keys)dragStart=get(id);
+-        if(window)SetCapture(window);
++        
+         if(id==Keys||id==Seek||id==Volume)motion(x,y);
+         return;
+     }
+@@ -253,7 +220,7 @@ void Studio::motion(float x,float y){
+     int id=pick(x,y);
+     int h=id==Keys?noteAt(x,y):-1;
+     if(hot!=id||h!=hoverKey){hot=id;hoverKey=h;invalidate();}
+-    if(window)SetCursor(LoadCursorW(nullptr,drag>=Knob&&drag<Choice?IDC_SIZENS:id?IDC_HAND:IDC_ARROW));
++    if(window)window->cursor(drag>=Knob&&drag<Choice?2:id?1:0);
+     if(!drag)return;
+     if(drag==WorkArea){workshop.move(x/workshopX,(y-146)/workshopY);invalidate();return;}
+     if(drag==Keys){
+@@ -269,7 +236,7 @@ void Studio::motion(float x,float y){
+         else change(Volume,v,false);
+     }else{
+         const auto& d=knob(drag==Tempo?16:drag-Knob);
+-        double speed=(GetKeyState(VK_SHIFT)&0x8000)?.001:.005;
++        double speed=(host::shift())?.001:.005;
+         change(drag,dragStart+(dragY-y+.4*(x-dragX))*speed*(d.hi-d.lo),false);
+     }
+ }
+@@ -294,7 +261,6 @@ void Studio::mouseUp(){
+         marking=false;
+     }
+     if(id>=Knob&&id<Knob+18&&id!=Knob+16&&dragStart!=get(id))change(id,get(id),true);
+-    if(window&&GetCapture()==window)ReleaseCapture();
+     invalidate();
+ }
+ void Studio::scroll(float x,float y,int steps){
+@@ -318,7 +284,7 @@ void Studio::record(){
+         if(!mayDiscard())return;
+         allOff();live.send(Command(Command::Stop));capture={};
+         live.tempo=1;recordStart=Clock::now();recording=true;
+-        msg(tr(L"Идёт запись   ·   Ctrl + R для завершения",L"Recording   ·   Press Ctrl + R to stop"));return;
++        msg(tr(L"Идёт запись   ·   Alt + R для завершения",L"Recording   ·   Press Alt + R to stop"));return;
+     }
+     drainMidi();allOff();recording=false;
+     std::stable_sort(capture.events.begin(),capture.events.end(),[](auto& a,auto& b){return a.frame<b.frame;});
+@@ -326,11 +292,11 @@ void Studio::record(){
+     auto take=performance(std::move(capture));
+     if(take->roll.empty()){msg(tr(L"Нет сыгранных нот",L"No notes recorded"));return;}
+     dirtyTake=true;music=take;live.open(music);loopFrom=0;loopTo=1;
+-    msg(tr(L"Исполнение записано   ·   Ctrl + S для сохранения",L"Performance recorded   ·   Press Ctrl + S to save"));
++    msg(tr(L"Исполнение записано   ·   Alt + S для сохранения",L"Performance recorded   ·   Press Alt + S to save"));
+ }
+ bool Studio::mayDiscard(){
+-    return !dirtyTake || MessageBoxW(window,tr(L"Есть несохранённая запись MIDI. Продолжить без сохранения?",L"You have an unsaved MIDI recording. Continue without saving?"),
+-        L"Resonant Grand",MB_ICONQUESTION|MB_YESNO|MB_DEFBUTTON2)==IDYES;
++    return !dirtyTake || host::confirm(tr(L"Есть несохранённая запись MIDI. Продолжить без сохранения?",L"You have an unsaved MIDI recording. Continue without saving?"),
++        L"Continue");
+ }
+ void Studio::activate(int id){
+     if(id>=Choice&&id<Choice+int(library().size())){applyPreset(id-Choice);dialog=0;}
+@@ -338,7 +304,6 @@ void Studio::activate(int id){
+         menu(id,dragBox);invalidate();return;
+     }
+     switch(id){
+-    case Russian:case English:switchLanguage(id==English);break;
+     case SlotA:case SlotB:
+         if(slotB!=(id==SlotB)){
+             slotB=!slotB;workshop.undoPage=-1;
+@@ -387,7 +352,7 @@ void Studio::activate(int id){
+     case Cancel:writer.cancel=true;break;
+     case HoldJob:writer.paused=!writer.paused;break;
+     case OpenResult:
+-        if(!writer.destination.empty())ShellExecuteW(window,L"open",writer.destination.parent_path().c_str(),nullptr,nullptr,SW_SHOW);
++        if(!writer.destination.empty())host::reveal(writer.destination.parent_path());
+         break;
+     case Forward:
+         if(live.thru)allOff();
+@@ -398,27 +363,20 @@ void Studio::activate(int id){
+ }
+ void Studio::scan(){
+     audioDevices.clear();inputs.clear();outputs.clear();deviceLabels();
+-    for(UINT i=0;i<waveOutGetNumDevs();++i){
+-        WAVEOUTCAPSW caps{};waveOutGetDevCapsW(i,&caps,sizeof caps);audioDevices.emplace_back(caps.szPname);
+-    }
+-    for(UINT i=0;i<midiInGetNumDevs();++i){
+-        MIDIINCAPSW caps{};midiInGetDevCapsW(i,&caps,sizeof caps);inputs.emplace_back(caps.szPname);
+-    }
+-    for(UINT i=0;i<midiOutGetNumDevs();++i){
+-        MIDIOUTCAPSW caps{};midiOutGetDevCapsW(i,&caps,sizeof caps);outputs.emplace_back(caps.szPname);
+-    }
++    for(auto& name:host::midiInputs())inputs.push_back(name);
++    for(auto& name:host::midiOutputs())outputs.push_back(name);
+     if(audio+1>=int(audioDevices.size()))audio=-1;
+     if(midiIn+1>=int(inputs.size()))midiIn=-1;
+     if(midiOut+1>=int(outputs.size()))midiOut=-1;
+ }
+ void Studio::disconnect(){
+-    if(input){midiInStop(input);midiInReset(input);midiInClose(input);input=nullptr;}
++    host::hangUp(input);input=nullptr;
+ }
+ void Studio::connectIn(){
+     disconnect();allOff();
+     midiStart=Clock::now();
+-    if(midiIn>=0&&(midiInOpen(&input,UINT(midiIn),DWORD_PTR(receiveMidi),DWORD_PTR(&live.wire),CALLBACK_FUNCTION)||midiInStart(input))){
+-        disconnect();midiIn=-1;msg(tr(L"MIDI-вход недоступен",L"MIDI input unavailable"));
++    if(midiIn>=0&&!(input=host::listen(midiIn,live.wire))){
++        midiIn=-1;msg(tr(L"MIDI-вход недоступен",L"MIDI input unavailable"));
+     }
+ }
+ void Studio::menu(int id,Rect box){
+@@ -466,26 +424,16 @@ void Studio::selectOption(int i){
+ 
+ fs::path Studio::choose(int kind,bool save){
+     stopNotes();
+-    static const wchar_t* filters[]={L"MIDI (*.mid, *.midi)\0*.mid;*.midi\0",
+-        L"Resonant Grand (*.rgp)\0*.rgp\0",L"WAV (*.wav)\0*.wav\0"};
+     static const wchar_t* extensions[]={L"mid",L"rgp",L"wav"};
+-    wchar_t path[32768]{},exe[32768]{};
+-    GetModuleFileNameW(nullptr,exe,32768);
+-    auto dir=fs::path(exe).parent_path();
+-    if(kind!=1&&fs::is_directory(dir/L"test_sample"))dir/=L"test_sample";
++    Str name;
+     if(save){
+-        Str name=kind==1?presetName():trackTitle(music)+(kind==2?L" - "+presetName():L" - MIDI");
++        name=kind==1?presetName():trackTitle(music)+(kind==2?L" - "+presetName():L" - MIDI");
+         for(auto& c:name)if(c<32 || std::wstring_view(L"/\\:<>\"|?*").find(c)!=Str::npos)c='-';
+-        name=name.substr(0,170)+L"."+extensions[kind];name.copy(path,name.size());
++        name=name.substr(0,80)+L"."+extensions[kind];
+     }
+-    OPENFILENAMEW p{};p.lStructSize=sizeof p;p.hwndOwner=window;p.lpstrFilter=filters[kind];
+-    p.lpstrTitle=kind==2?tr(L"Экспорт WAV",L"Export WAV"):
+-        kind==1?(save?tr(L"Сохранить пресет",L"Save preset"):tr(L"Загрузить пресет",L"Load preset")):
+-        (save?tr(L"Сохранить MIDI",L"Save MIDI"):tr(L"Открыть MIDI",L"Open MIDI"));
+-    p.lpstrFile=path;p.nMaxFile=32768;p.lpstrDefExt=extensions[kind];p.lpstrInitialDir=dir.c_str();
+-    p.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_DONTADDTORECENT|OFN_EXPLORER|
+-        (save?OFN_OVERWRITEPROMPT:OFN_FILEMUSTEXIST);
+-    if(!(save?GetSaveFileNameW(&p):GetOpenFileNameW(&p)))return {};
++    const auto path=host::choose(window,kind,save,kind==2?L"Export WAV":
++        kind==1?(save?L"Save preset":L"Load preset"):(save?L"Save MIDI":L"Open MIDI"),name);
++    if(path.empty())return {};
+     const auto ext=extension(path);
+     if(ext!=Str(L".")+extensions[kind]&&!(kind==0&&ext==L".midi")){
+         msg(tr(L"Нужно расширение .",L"Required file extension is .")+Str(extensions[kind]));return {};
+diff --git a/app/studio/export.cpp b/app/studio/export.cpp
+index 6c65201..bf33ecf 100644
+--- a/app/studio/export.cpp
++++ b/app/studio/export.cpp
+@@ -4,6 +4,7 @@
+ #include <windows.h>
+ #else
+ #include <unistd.h>
++#include <OS.h>
+ #endif
+ #include "studio.hpp"
+ #include <fstream>
+@@ -29,6 +30,7 @@ void Export::begin(Music music,Settings s,double speed,double tail,bool normaliz
+     try{worker=std::thread([=,this]{
+         try{
+             auto start=Clock::now();
++            set_thread_priority(find_thread(nullptr),B_LOW_PRIORITY); // below the live piano
+             auto interrupted=[&]{
+                 if(paused){
+                     const auto t=Clock::now();
+diff --git a/app/studio/view.cpp b/app/studio/view.cpp
+index cc502ec..a5a2093 100644
+--- a/app/studio/view.cpp
++++ b/app/studio/view.cpp
+@@ -80,13 +80,6 @@ void Studio::draw(Canvas& c){
+         c.text(id==Roll?tr(L"Пианоролл",L"Piano roll"):tr(L"Инструмент",L"Instrument"),x,0,146,73,17,on||hot==id?paper:quiet,1,on?1:0);
+         if(on)c.box(x+12,71,122,3,gold);
+     }
+-    c.round(879,19,94,36,7,0xff1d201d,edge);
+-    for(auto [id,x]:{std::pair{Russian,882.f},std::pair{English,926.f}}){
+-        bool on=(id==English)==english;
+-        hit(id,{x,19,44,36});
+-        if(on||hot==id)c.round(x,22,44,30,5,on?0xff40382b:0xff2b302b);
+-        c.tag(id==Russian?L"RU":L"EN",x,21,44,32,on?gold:hot==id?paper:muted,1,16);
+-    }
+     button(Info,1005,37);
+     btn(Devices,1042,16,172,42,tr(L"MIDI и аудио",L"MIDI & Audio"),false,Devices);
+     btn(Bounce,1226,16,186,42,writer.busy?(writer.paused?Str(tr(L"Пауза  ",L"Paused  ")):Str(tr(L"Рендер ",L"Rendering ")))+fixed(100*writer.progress.load())+L"%":tr(L"Экспорт WAV",L"Export WAV"),true,Bounce);
+@@ -165,8 +158,6 @@ void Studio::draw(Canvas& c){
+     if(hot==SlotA||hot==SlotB)hint=tr(L"Tab   ·   Сравнить два тембра с независимыми настройками",L"Tab   ·   Compare two independent piano setups");
+     if(hot==CopySlot)hint=slotB?tr(L"Заменить настройки A копией B",L"Copy B to A, replacing the current settings in A"):tr(L"Заменить настройки B копией A",L"Copy A to B, replacing the current settings in B");
+     if(hot==Seek||hot==Repeat)hint=tr(L"Shift + протяжка по шкале   ·   Повтор фрагмента       Shift + щелчок   ·   Сброс",L"Shift + drag on the timeline   ·   Loop selection       Shift + click   ·   Clear");
+-    if(hot==English)hint=L"English";
+-    if(hot==Russian)hint=L"Русский";
+     if(hot==Info)hint=tr(L"Справка и сведения о программе",L"Controls and app information");
+     if(hot==Rec)hint=tr(L"Начать или завершить запись MIDI",L"Start or stop MIDI recording");
+     if(hot==MidiSave)hint=tr(L"Сохранить текущую партию как MIDI",L"Save the current performance as MIDI");
+@@ -202,6 +193,45 @@ void Studio::workshopView(Canvas& c){
+     workshop.draw(surface,settings.voicing,english,note,vel,live.cc[64],live.meter.reading.load());
+     hit(WorkArea,{0,146,W,422});
+ }
++namespace {
++// What the cast frame leaves open over the strings: left of its wide flange,
++// between that and the narrow rib, and right of the rib. The two curves and
++// their sizes are plate()'s, whose ribs also show a side, 10 to the right.
++gp::GraphicsPath openings(){
++    constexpr int steps=32;
++    struct Edges {Pt left[steps+1],right[steps+1];};
++    auto edges=[](Pt a,Pt b,Pt d,Pt e,float size){
++        Edges out;
++        for(int i=0;i<=steps;++i){
++            const float t=i/float(steps),u=1-t;
++            const float x=u*u*u*a.X+3*u*u*t*b.X+3*u*t*t*d.X+t*t*t*e.X,y=u*u*u*a.Y+3*u*u*t*b.Y+3*u*t*t*d.Y+t*t*t*e.Y;
++            const float dx=u*u*(b.X-a.X)+2*u*t*(d.X-b.X)+t*t*(e.X-d.X),dy=u*u*(b.Y-a.Y)+2*u*t*(d.Y-b.Y)+t*t*(e.Y-d.Y);
++            const float k=1/std::hypot(dx,dy),near=size/2+1,far=size/2+3.5f;
++            out.left[i]=Pt(x-dy*k*near,std::clamp(y+dx*k*near,0.f,421.f));
++            out.right[i]=Pt(x+10+dy*k*far,std::clamp(y-dx*k*far,0.f,421.f));
++        }
++        return out;
++    };
++    const Edges flange=edges({716,-73},{615,98},{610,293},{337,487},97),rib=edges({804,-50},{733,133},{706,288},{570,464},48);
++    gp::GraphicsPath path;
++    auto line=[&](Pt a,Pt b){path.AddLine(a.X,a.Y,b.X,b.Y);};
++    line({0,421},{0,0});
++    for(int i=0;i<steps;++i)line(flange.left[i],flange.left[i+1]);
++    path.CloseFigure();
++    for(int i=0;i<steps;++i)line(flange.right[i],flange.right[i+1]);
++    for(int i=steps;i>0;--i)line(rib.left[i],rib.left[i-1]);
++    path.CloseFigure();
++    for(int i=0;i<steps;++i)line(rib.right[i],rib.right[i+1]);
++    line({824,421},{824,0});
++    path.CloseFigure();
++    return path;
++}
++// How much of the light on a string plate()'s vignette lets through.
++float lit(float x,float y){
++    auto left=[&](float dark,float width){return 1-dark*std::clamp(1-x/width,0.f,1.f);};
++    return left(1,640)*left(.97f,490)*left(.93f,390)*(1-.94f*std::clamp((y-270)/152,0.f,1.f));
++}
++}
+ void Studio::hardware(Canvas& c){
+     if(!artwork)artwork=plate();
+     c.g.DrawImage(artwork.get(),Rect(0,146,824,422));
+@@ -209,13 +239,7 @@ void Studio::hardware(Canvas& c){
+     if(std::any_of(glow+17,glow+109,[](float a){return a>.03f;})){
+         const auto saved=c.g.Save();
+         c.g.TranslateTransform(0,146);
+-        gp::GraphicsPath mask;
+-        mask.AddBezier(651.f,0.f,598.f,110.f,570.f,270.f,332.f,405.f);
+-        mask.AddLine(332.f,405.f,286.f,366.f);
+-        mask.AddLine(286.f,366.f,354.f,0.f);mask.CloseFigure();
+-        mask.StartFigure();
+-        mask.AddBezier(729.f,0.f,646.f,156.f,657.f,265.f,470.f,412.f);
+-        mask.AddLine(470.f,412.f,824.f,412.f);mask.AddLine(824.f,412.f,824.f,0.f);mask.CloseFigure();
++        const gp::GraphicsPath mask=openings();
+         c.g.SetClip(&mask,gp::CombineModeIntersect);
+         const float phase=float(now()*18);
+         for(int k=17;k<=108;++k)if(glow[k]>.03f){
+@@ -228,8 +252,9 @@ void Studio::hardware(Canvas& c){
+                 int n=k-59,i=14+n/3,j=n%3;
+                 a=409+i*12.3f+j*2.7f;b=409+i*12.3f+97+j*3.f;y=44+(a-410)*.188f;z=450;
+             }
+-            gp::Pen wire(alpha(0xffffd597,int(146*v)),1.15f);
+-            c.g.DrawBezier(&wire,Pt(a,y),Pt(.66f*a+.34f*b+offset,y*.66f+.34f*z),
++            std::vector<gp::Color> light;
++            for(int i=0;i<=12;++i)light.push_back(alpha(0xffffd597,int(235*v*lit(a+(b-a)*i/12,y+(z-y)*i/12))));
++            c.g.DrawBezier(light.data(),13,1.15f,Pt(a,y),Pt(.66f*a+.34f*b+offset,y*.66f+.34f*z),
+                            Pt(.34f*a+.66f*b+offset,y*.34f+.66f*z),Pt(b,z));
+         }
+         c.g.Restore(saved);
+@@ -468,8 +493,8 @@ void Studio::overlay(Canvas& c){
+     }else{
+         const Str lines[][2]={{L"A W S E D F T G Y H U J K O L P",tr(L"Клавиши рояля",L"Play notes")},{L"Z  /  X",tr(L"Сдвиг на октаву",L"Shift down or up an octave")},
+             {tr(L"Пробел  /  Shift",L"Space  /  Shift"),tr(L"Педаль  /  сильный удар",L"Sustain  /  Accent")},{L"Enter  /  Esc",tr(L"Играть или пауза  /  стоп всех нот",L"Play or pause  /  Stop all notes")},
+-            {L"Ctrl + O   /   Ctrl + S",tr(L"Открыть MIDI  /  сохранить партию",L"Open MIDI  /  Save performance")},
+-            {L"Ctrl + R   /   Ctrl + E",tr(L"Запись  /  экспорт WAV",L"Record  /  Export WAV")},
++            {L"Alt + O   /   Alt + S",tr(L"Открыть MIDI  /  сохранить партию",L"Open MIDI  /  Save performance")},
++            {L"Alt + R   /   Alt + E",tr(L"Запись  /  экспорт WAV",L"Record  /  Export WAV")},
+             {tr(L"Перетаскивание  /  колесо",L"Drag  /  Scroll wheel"),tr(L"Изменить значение регулятора",L"Adjust a control")},
+             {tr(L"Двойной щелчок по ручке",L"Double-click a knob"),tr(L"Восстановить значение пресета",L"Restore its preset value")}};
+         for(int i=0;i<8;++i){
+diff --git a/app/studio/window.hpp b/app/studio/window.hpp
+index 1363c0b..dd75a41 100644
+--- a/app/studio/window.hpp
++++ b/app/studio/window.hpp
+@@ -1,12 +1,6 @@
+ #pragma once
+-#define WIN32_LEAN_AND_MEAN
+-#define NOMINMAX
+-#include <windows.h>
+-#include <objidl.h>
+-#include <gdiplus.h>
+-#include <mmsystem.h>
+-#include <shellapi.h>
+-#include <commdlg.h>
++#include "../haiku/gdiplus.hpp"
++#include "../haiku/platform.hpp"
+ #include "studio.hpp"
+ #include "voicing_ui.hpp"
+ #include <cmath>
+@@ -35,9 +29,6 @@ inline Str stamp(double seconds){
+ struct Canvas {
+     gp::Graphics& g;
+     explicit Canvas(gp::Graphics& gg):g(gg){
+-        g.SetSmoothingMode(gp::SmoothingModeAntiAlias);
+-        g.SetTextRenderingHint(gp::TextRenderingHintAntiAliasGridFit);
+-        g.SetPixelOffsetMode(gp::PixelOffsetModeHighQuality);
+     }
+     void box(float x,float y,float w,float h,Col c);
+     void line(float x,float y,float a,float b,Col c,float width=1);
+@@ -60,7 +51,7 @@ enum Id {
+     Previous,Next,Browse,Felt,Space,Setup,Close,OctDown,OctUp,Volume,Panic,
+     Damper,Sost,Soft,VoiceSave,VoiceOpen,Refresh,AudioSelect,InputSelect,OutputSelect,
+     InChan,OutChan,Forward,Buffer,Mode,Threads,Rate,Quality,Tail,Normal,Render,Cancel,Keys,
+-    OpenResult,Reset,Info,Russian,English,SlotA,SlotB,CopySlot,HoldJob,
++    OpenResult,Reset,Info,SlotA,SlotB,CopySlot,HoldJob,
+     OpenWorkshop,WorkArea,
+     Knob=100,Choice=200,Option=1000
+ };
+@@ -70,7 +61,7 @@ struct KnobInfo {Text label;Str unit;double lo,hi,step;int places;};
+ const KnobInfo& knob(int i);
+ 
+ struct Studio {
+-    HWND window{};
++    host::Stage* window{};
+     Live live;
+     Export writer;
+     Music music=demo();
+@@ -82,8 +73,7 @@ struct Studio {
+     void workshopView(Canvas& c);
+     Str custom,notice,jobVoice;
+     Music exportMusic;
+-    bool english=false;
+-    fs::path languageFile;
++    static constexpr bool english=true;
+     const wchar_t* tr(const wchar_t* ru,const wchar_t* en)const{return english?en:ru;}
+     const wchar_t* tr(Text text)const{return tr(text.ru,text.en);}
+     Str trackTitle(const Music& track)const{
+@@ -91,8 +81,6 @@ struct Studio {
+         if(track->name.empty())return tr(L"Запись исполнения",L"Recorded performance");
+         return track->name;
+     }
+-    void readLanguage(const fs::path& folder);
+-    void switchLanguage(bool useEnglish);
+     void deviceLabels();
+     Str errorText(Str detail)const;
+     Str noteCount()const;
+@@ -107,7 +95,7 @@ struct Studio {
+     int octave=60,velocity=87,transpose=0,midiIn=-1,audio=-1,midiOut=-1,inChannel=-1;
+     bool normalize=true;
+     double tail=4;
+-    HMIDIIN input{};
++    BMidiLocalConsumer* input{};
+     std::vector<Str> audioDevices,inputs,outputs,options;
+     int firstOption=0,chosen=0;
+     Rect popupBox,dragBox;
+diff --git a/src/piano.cpp b/src/piano.cpp
+index a3c020b..a0ad7e6 100644
+--- a/src/piano.cpp
++++ b/src/piano.cpp
+@@ -1300,6 +1300,11 @@ void Piano::render(float* left, float* right, std::size_t frames) noexcept {
+ #if defined(__SSE2__) || defined(_M_X64)
+     const unsigned saved=_mm_getcsr();
+     _mm_setcsr(saved | 0x8040u); // flush-to-zero and denormals-are-zero
++#endif
++#if defined(__aarch64__)
++    std::uint64_t fpcr;
++    __asm__ volatile("mrs %0, fpcr" : "=r"(fpcr));
++    __asm__ volatile("msr fpcr, %0" :: "r"(fpcr | (1ull<<24)));
+ #endif
+     std::size_t i=0;
+     // Hosts can send neutral CC64/66/121/123 repeatedly before a note.
+@@ -1329,6 +1334,8 @@ void Piano::render(float* left, float* right, std::size_t frames) noexcept {
+     }
+ #if defined(__SSE2__) || defined(_M_X64)
+     _mm_setcsr(saved);
++#elif defined(__aarch64__)
++    __asm__ volatile("msr fpcr, %0" :: "r"(fpcr));
+ #endif
+ }
+ void Piano::reset() noexcept {
+diff --git a/src/team.hpp b/src/team.hpp
+index 10d7020..2a12711 100644
+--- a/src/team.hpp
++++ b/src/team.hpp
+@@ -3,6 +3,7 @@
+ #include <atomic>
+ #include <cstdint>
+ #include <thread>
++#include <OS.h>
+ #if defined(__SSE2__) || defined(_M_X64)
+ #include <xmmintrin.h>
+ #endif
+@@ -66,6 +67,10 @@ class Team {
+     void run(int index) noexcept {
+ #if defined(__SSE2__) || defined(_M_X64)
+         _mm_setcsr(_mm_getcsr() | 0x8040u);
++#elif defined(__aarch64__)
++        std::uint64_t fpcr;
++        __asm__ volatile("mrs %0, fpcr" : "=r"(fpcr));
++        __asm__ volatile("msr fpcr, %0" :: "r"(fpcr | (1ull<<24)));
+ #endif
+         Ticket seen=park;
+         for (;;) {
+@@ -88,8 +93,13 @@ public:
+     int size() const noexcept { return spawned+1; }
+ 
+     void start(int count) {
++        thread_info caller; // the helpers work at the priority of whom they help
++        const int32 priority=get_thread_info(find_thread(nullptr),&caller)==B_OK ? caller.priority : B_NORMAL_PRIORITY;
+         for (;spawned<count-1;++spawned)
+-            workers[spawned].thread=std::thread([this,index=spawned]{ run(index); });
++            workers[spawned].thread=std::thread([this,index=spawned,priority]{
++                set_thread_priority(find_thread(nullptr),priority);
++                run(index);
++            });
+     }
+     template<class Task>
+     void compute(const Task& task) noexcept {
+diff --git a/src/wire_simd.hpp b/src/wire_simd.hpp
+index 10600e3..1118e5d 100644
+--- a/src/wire_simd.hpp
++++ b/src/wire_simd.hpp
+@@ -4,7 +4,7 @@
+ // Do not change the order within a dot product. The output of this step
+ // feeds the next bridge exchange, so changing association changes the piano.
+ #if (defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 12 && defined(__AVX2__) && defined(__FMA__)) || \
+-    (defined(__clang__) && defined(__APPLE__) && defined(__aarch64__))
++    (defined(__GNUC__) && __GNUC__ >= 12 && defined(__aarch64__))
+ #define GRAND_WIRE_SIMD 1
+ 
+ namespace grand::detail::wire {

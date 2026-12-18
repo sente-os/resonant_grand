@@ -1,0 +1,22 @@
+// What Tracker and Deskbar read of Resonant Grand: its signature, the one
+// app/haiku/main.cpp starts with, its version, and that it opens MIDI files.
+
+resource app_signature "application/x-vnd.nefoxya-resonantgrand";
+
+resource app_flags B_SINGLE_LAUNCH;
+
+resource file_types message {
+	"types" = "audio/midi",
+	"types" = "audio/x-midi",
+	"types" = "audio/mid"
+};
+
+resource app_version {
+	major  = 12,
+	middle = 1,
+	minor  = 0,
+	variety = B_APPV_FINAL,
+	internal = 0,
+	short_info = "Resonant Grand",
+	long_info = "A concert grand, computed as it is played. © 2026 Nefoxya"
+};
