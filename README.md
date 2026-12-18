@@ -1,35 +1,47 @@
-# ports
+# Resonant Grand
 
-Others' apps, brought to [Haiku](https://www.haiku-os.org) and
-[air/OS](https://airos.works) by Sente. Each stays its author's, with their
-name, design and licence; what is here is only what makes it run there.
+A concert grand piano computed as it is played, for [Haiku](https://www.haiku-os.org) and [air/OS](https://airos.works).
+[Nefoxya's app](https://github.com/cyrcule/ResonantGand), brought there by Sente.
 
-| Port | What it is | Its author |
-|---|---|---|
-| `resonant_grand` | [Resonant Grand](https://github.com/cyrcule/ResonantGand), a concert grand computed as it is played | Nefoxya |
+[![ci](https://img.shields.io/github/actions/workflow/status/sente-os/resonant_grand/ci.yml?branch=main&label=ci)](https://github.com/sente-os/resonant_grand/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/sente-os/resonant_grand?label=release)](https://github.com/sente-os/resonant_grand/releases)
+[![licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+![Haiku and air/OS](https://img.shields.io/badge/for-Haiku%20%C2%B7%20air%2FOS-f2cb5c)
 
-A port is a folder of `package/ports/`:
+<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/resonant_grand/screenshot-1.png" width="820" alt="Resonant Grand playing a piece, its notes on the piano roll"></p>
 
-| File | Is |
-|---|---|
-| `source` | the author's source, by address and SHA-256, and what else the build needs |
-| `haiku.patch` | our changes to the author's files |
-| `files/` | the files we add to them |
-| `build.sh` | its recipe: version, description, licence and build |
-| `*.rdef`, `pictures/` | its signature, file types and icon |
-| `music/` | what of others' comes with it, with its own licence: Resonant Grand's pieces, from [piano-midi.de](http://www.piano-midi.de) |
+## Features
+
+- **No samples**: strings, hammers, soundboard and room are computed for each note.
+- **Yours to build**: choose a preset, or make a piano of your own in the Workshop.
+- **MIDI**: play from a MIDI keyboard or the computer's, and open, record and save MIDI files.
+- **Music to begin with**: thirty classical pieces come with it.
+
+## Install
+
+On Haiku, 64-bit Intel or AMD:
 
 ```sh
-scripts/build.sh resonant_grand airos-arm64    # a package, in out/airos-arm64/packages
-scripts/build.sh resonant_grand haiku-x86_64
-scripts/edit.sh open resonant_grand            # its source as one tree, in out/edit/
-scripts/edit.sh save resonant_grand            # that tree's changes, back to the port
+pkgman add-repo https://pkg.getsente.io/haiku/x86_64
+pkgman install resonant_grand
 ```
 
-Building needs Podman and a checkout of
-[sente-os/packages](https://github.com/sente-os/packages), `../packages` or
-`PACKAGES`.
+On air/OS, 64-bit ARM:
 
-Our own work here is under the MIT licence, in `LICENSE`. A port's patch and
-added files are under its author's licence, and Resonant Grand's music is Bernd
-Krueger's, under CC BY-SA 3.0 DE.
+```sh
+pkgman add-repo https://pkg.getsente.io/airos/arm64
+pkgman install resonant_grand
+```
+
+## Contributing
+
+See [AGENTS.md](AGENTS.md).
+
+## Licence
+
+Resonant Grand is Nefoxya's, under the MIT licence, and our changes to it,
+`package/haiku.patch` and `package/files/`, are under the same. The rest of
+this repository is Sente's, under MIT too: see [LICENSE](LICENSE). The pieces in
+`package/music/` are Bernd Krueger's, from
+[piano-midi.de](http://www.piano-midi.de), under
+[CC BY-SA 3.0 DE](package/music/LICENSE).

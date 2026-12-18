@@ -1,41 +1,15 @@
-# Builds the ports a change touches, and no other.
-name: Check the ports
+name: Check a change
 
 on:
+  push:
+    branches: [main]
   pull_request:
-    paths: [package/ports/**]
 
 permissions:
   contents: read
 
 jobs:
-  changed:
-    runs-on: ubuntu-24.04
-    outputs:
-      ports: ${{ steps.changed.outputs.ports }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - id: changed
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          ports=$(git diff --name-only "$BASE...HEAD" -- package/ports | cut -d/ -f3 | sort -u \
-            | while read -r port; do [ ! -d "package/ports/$port" ] || echo "$port"; done \
-            | jq -Rnc '[inputs]')
-          echo "ports=$ports" >> "$GITHUB_OUTPUT"
-
-  build:
-    needs: changed
-    if: needs.changed.outputs.ports != '[]'
-    strategy:
-      fail-fast: false
-      matrix:
-        port: ${{ fromJSON(needs.changed.outputs.ports) }}
-    name: ${{ matrix.port }}
+  haiku:
     uses: sente-os/packages/.github/workflows/build.yml@main
     with:
-      app: ports
-      port: ${{ matrix.port }}
+      app: resonant_grand

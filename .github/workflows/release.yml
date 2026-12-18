@@ -1,13 +1,8 @@
-# Releases one port, alone.
-name: Release a port
-run-name: Release ${{ inputs.port }}
+name: Release Resonant Grand
+run-name: Release Resonant Grand
 
 on:
   workflow_dispatch:
-    inputs:
-      port:
-        description: Its folder in package/ports
-        required: true
 
 permissions:
   contents: write
@@ -16,6 +11,5 @@ jobs:
   release:
     uses: sente-os/packages/.github/workflows/release.yml@main
     with:
-      app: ports
-      port: ${{ inputs.port }}
+      app: resonant_grand
     secrets: inherit

@@ -1,13 +1,12 @@
 #!/bin/bash
-# The source of a port as one tree, to work on: scripts/edit.sh open PORT
-# unpacks its first archive into out/edit/PORT, a repository whose only commit
-# is the author's, with our changes over it. scripts/edit.sh save PORT writes
-# them back: what is ours alone to the port's files/, the rest to haiku.patch.
+# The app's source as one tree, to work on: scripts/edit.sh open unpacks the
+# author's release into out/edit, a repository whose only commit is the
+# author's, with our changes over it. scripts/edit.sh save writes them back:
+# what is ours alone to package/files/, the rest to package/haiku.patch.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-action=${1:?open or save} port=${2:?a folder of package/ports}
-recipe=$PWD/package/ports/$port tree=$PWD/out/edit/$port
-[ -f "$recipe/source" ] || { echo "No port $port in package/ports." >&2; exit 1; }
+action=${1:?open or save}
+recipe=$PWD/package tree=$PWD/out/edit
 case $action in
 open)
 	[ ! -e "$tree" ] || { echo "$tree is open already: save it, or delete it." >&2; exit 1; }
