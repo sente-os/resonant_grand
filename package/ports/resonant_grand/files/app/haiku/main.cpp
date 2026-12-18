@@ -158,7 +158,7 @@ struct PianoWindow:BWindow {
     Studio& s;
     PianoView* view;
     BMessageRunner* clock;
-    PianoWindow(BRect frame,Studio& studio):BWindow(frame,"Resonant Grand",B_TITLED_WINDOW,B_ASYNCHRONOUS_CONTROLS),s(studio){
+    PianoWindow(BRect frame,Studio& studio):BWindow(frame,"Resonant Grand",B_TITLED_WINDOW,B_ASYNCHRONOUS_CONTROLS|B_NOT_ZOOMABLE),s(studio){
         SetSizeLimits(720,10000,452,10000);
         AddChild(view=new PianoView(Bounds(),s));
         for(char key:{'O','S','R','E'}){
@@ -201,7 +201,12 @@ BRect place(){
     const BRect screen=BScreen().Frame();
     BRect f;
     std::ifstream in(host::settings()/"window");
-    if(in>>f.left>>f.top>>f.right>>f.bottom&&f.IsValid()&&screen.Contains(f.LeftTop()))return f;
+    if(in>>f.left>>f.top>>f.right>>f.bottom&&f.IsValid()&&screen.Contains(f.LeftTop())){
+        // As large as it was left, without the bars beside what is drawn.
+        const float k=std::min((f.Width()+1)/W,(f.Height()+1)/H);
+        f.right=f.left+std::round(W*k)-1;f.bottom=f.top+std::round(H*k)-1;
+        return f;
+    }
     const float k=std::min({(screen.Width()-44)/W,(screen.Height()-72)/H,1.28f*std::max(1.f,be_plain_font->Size()/12)});
     f.Set(0,0,std::floor(W*k)-1,std::floor(H*k)-1);
     f.OffsetTo(std::floor((screen.Width()-f.Width())/2),std::floor((screen.Height()-f.Height())/2)+10);

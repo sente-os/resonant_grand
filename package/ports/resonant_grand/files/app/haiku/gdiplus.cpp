@@ -20,11 +20,15 @@ void GraphicsPath::AddArc(float x,float y,float w,float h,float from,float sweep
     const int parts=std::max(1,int(std::ceil(std::abs(sweep)/90)));
     const float step=sweep/parts*float(M_PI)/180,k=4.f/3*std::tan(step/4);
     float a=from*float(M_PI)/180;
-    start({cx+rx*std::cos(a),cy+ry*std::sin(a)});
+    const PointF first(cx+rx*std::cos(a),cy+ry*std::sin(a));
+    start(first);
     for(int i=0;i<parts;++i,a+=step){
         const float b=a+step,ca=std::cos(a),sa=std::sin(a),cb=std::cos(b),sb=std::sin(b);
         steps.push_back({'C',{{cx+rx*(ca-k*sa),cy+ry*(sa+k*ca)},{cx+rx*(cb+k*sb),cy+ry*(sb-k*cb)},{cx+rx*cb,cy+ry*sb}}});
     }
+    // A full turn ends just where it began: the least gap is a corner, whose
+    // mitre sticks out.
+    if(std::abs(sweep)>=360)steps.back().p[2]=first;
 }
 Bitmap::Bitmap(int w,int h,int){
     const BRect frame(0,0,w-1,h-1);
