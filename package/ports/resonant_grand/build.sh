@@ -1,13 +1,14 @@
 #!/bin/bash
-NAME=resonant_grand VERSION=12.1.0 REVISION=3
+NAME=resonant_grand VERSION=12.1.0 REVISION=4
 SUMMARY="Resonant Grand, a physically modelled concert grand piano"
 DESCRIPTION="A concert grand whose strings, hammers, soundboard and room are \
 computed as it is played, with no recorded samples. Play it from a MIDI \
 keyboard or the computer's, choose among its presets or build a piano of your \
 own in the Workshop, open, record and save MIDI files, see them on a piano \
-roll, and export them as WAV."
+roll, and export them as WAV. It comes with thirty classical pieces, made by \
+Bernd Krueger for piano-midi.de."
 CATEGORIES="audio"
-LICENSE="MIT" COPYRIGHT="2026 Nefoxya"
+LICENSE="MIT;CC BY-SA 3.0 DE" COPYRIGHT="2026 Nefoxya"
 HOMEPAGE="https://github.com/cyrcule/ResonantGand"
 . "$(dirname "$0")/../lib.sh"
 
@@ -36,6 +37,15 @@ mkdir -p "$STAGE$PREFIX/apps"
 cxx "$WORK"/*.o -lbe -lmedia -lmidi2 -ltracker -ltranslation -o "$STAGE$PREFIX/apps/Resonant Grand"
 strip "$STAGE$PREFIX/apps/Resonant Grand"
 add_resources "$STAGE$PREFIX/apps/Resonant Grand" ResonantGrand.rdef Icon.rdef
+
+# Its music: the author's demo, and pieces from piano-midi.de, whose licence,
+# not the app's, "About this music.txt" gives. They are kept here, as that site
+# turns some downloads away.
+music=$STAGE$PREFIX/data/Resonant\ Grand/Music
+mkdir -p "$music" "$STAGE$PREFIX/data/licenses"
+cp "$REPO/packages/$NAME/music/"*.{mid,txt} "$music/"
+cp examples/etude.mid "$music/Nefoxya - Étude.mid"
+cp "$REPO/packages/$NAME/music/LICENSE" "$STAGE$PREFIX/data/licenses/CC BY-SA 3.0 DE"
 
 deskbar_menu "Resonant Grand"
 create_package

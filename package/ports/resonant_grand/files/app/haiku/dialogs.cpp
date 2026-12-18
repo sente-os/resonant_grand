@@ -10,6 +10,7 @@
 #include <Roster.h>
 #include <Window.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 namespace studio::host {
 using Gdiplus::utf8;
@@ -28,6 +29,22 @@ std::filesystem::path settings(){
     BPath path;
     if(find_directory(B_USER_SETTINGS_DIRECTORY,&path)!=B_OK)return {};
     return std::filesystem::path(path.Path())/"Resonant Grand";
+}
+std::filesystem::path music(){
+    // Beside the system's data or the user's, wherever the package is.
+    char path[B_PATH_NAME_LENGTH];
+    std::error_code ec;
+    if(find_path(reinterpret_cast<const void*>(&music),B_FIND_PATH_DATA_DIRECTORY,"Resonant Grand/Music",
+                 path,sizeof path)!=B_OK||!std::filesystem::is_directory(path,ec))return {};
+    return path;
+}
+std::filesystem::path midiFolder(const std::filesystem::path& last,bool save){
+    std::error_code ec;
+    const bool there=!last.empty()&&std::filesystem::is_directory(last,ec);
+    if(!save)return there?last:music();
+    if(there&&access(last.c_str(),W_OK)==0)return last;
+    BPath home;
+    return find_directory(B_USER_DIRECTORY,&home)==B_OK?home.Path():"";
 }
 namespace {
 bool matches(const char* name,int kind){
@@ -58,11 +75,14 @@ struct Answer:BLooper {
     }
 };
 }
-std::filesystem::path choose(Stage* window,int kind,bool save,const Str& title,const Str& name){
+std::filesystem::path choose(Stage* window,int kind,bool save,const Str& title,const Str& name,
+                             const std::filesystem::path& folder){
     auto* answer=new Answer;answer->Run();
     BMessenger to(answer);
     NameFilter filter(kind);
-    auto* panel=new BFilePanel(save?B_SAVE_PANEL:B_OPEN_PANEL,&to,nullptr,B_FILE_NODE,false,nullptr,
+    entry_ref start;
+    const bool known=!folder.empty()&&get_ref_for_path(folder.c_str(),&start)==B_OK;
+    auto* panel=new BFilePanel(save?B_SAVE_PANEL:B_OPEN_PANEL,&to,known?&start:nullptr,B_FILE_NODE,false,nullptr,
                                save?nullptr:&filter,false,true);
     if(panel->Window()->Lock()){panel->Window()->SetTitle(utf8(title).c_str());panel->Window()->Unlock();}
     if(save)panel->SetSaveText(utf8(name).c_str());

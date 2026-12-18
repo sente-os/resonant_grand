@@ -27,8 +27,16 @@ bool shift();
 bool confirm(const Str& question,const Str& yes);
 void reveal(const std::filesystem::path& folder);
 std::filesystem::path settings();
-// kind: 0 MIDI, 1 preset, 2 WAV. Empty when cancelled.
-std::filesystem::path choose(Stage* window,int kind,bool save,const Str& title,const Str& name);
+// The music that comes with the piano. Empty when it is not there.
+std::filesystem::path music();
+// Where a dialog for a MIDI file begins: in last, the folder of the one opened
+// or saved before, or with none in the piano's own music; to save, at home
+// instead of where nothing can be written, as the piano's music is.
+std::filesystem::path midiFolder(const std::filesystem::path& last,bool save);
+// kind: 0 MIDI, 1 preset, 2 WAV. folder is where it begins, the system's choice
+// if empty. Empty when cancelled.
+std::filesystem::path choose(Stage* window,int kind,bool save,const Str& title,const Str& name,
+                             const std::filesystem::path& folder);
 
 std::vector<Str> midiInputs();
 std::vector<Str> midiOutputs();

@@ -1,0 +1,102 @@
+The music that comes with Resonant Grand
+
+"Nefoxya - Étude" is Resonant Grand's own demo, by Nefoxya, under the MIT
+licence.
+
+Every other file was made by Bernd Krueger, for the Classical Piano Midi Page,
+http://www.piano-midi.de. Copyright © Bernd Krueger. They are unchanged but for
+their names, and are licensed under Creative Commons Attribution-ShareAlike 3.0
+Germany (CC BY-SA 3.0 DE): you may use, share and adapt them, as long as you
+name him and that page, and pass them on under the same licence.
+https://creativecommons.org/licenses/by-sa/3.0/de/deed.en
+
+Albéniz - Asturias
+    Isaac Albéniz: Suite española, Op. 47, No. 5, Asturias (Leyenda)
+    http://piano-midi.de/midis/albeniz/alb_se5.mid
+Bach - Prelude and Fugue in C
+    Johann Sebastian Bach: The Well-Tempered Clavier, Book I, Prelude and Fugue in C major, BWV 846
+    http://piano-midi.de/midis/bach/bach_846.mid
+Bach - Prelude and Fugue in C minor
+    Johann Sebastian Bach: The Well-Tempered Clavier, Book I, Prelude and Fugue in C minor, BWV 847
+    http://piano-midi.de/midis/bach/bach_847.mid
+Beethoven - Für Elise
+    Ludwig van Beethoven: Für Elise, WoO 59
+    http://piano-midi.de/midis/beethoven/elise.mid
+Beethoven - Moonlight 1
+    Ludwig van Beethoven: Sonata No. 14 in C-sharp minor, Op. 27 No. 2 (Moonlight), first movement
+    http://piano-midi.de/midis/beethoven/mond_1.mid
+Beethoven - Moonlight 2
+    Ludwig van Beethoven: Sonata No. 14 in C-sharp minor, Op. 27 No. 2 (Moonlight), second movement
+    http://piano-midi.de/midis/beethoven/mond_2.mid
+Beethoven - Moonlight 3
+    Ludwig van Beethoven: Sonata No. 14 in C-sharp minor, Op. 27 No. 2 (Moonlight), third movement
+    http://piano-midi.de/midis/beethoven/mond_3.mid
+Beethoven - Pathétique 2
+    Ludwig van Beethoven: Sonata No. 8 in C minor, Op. 13 (Pathétique), second movement
+    http://piano-midi.de/midis/beethoven/pathetique_2.mid
+Brahms - Intermezzo in E-flat
+    Johannes Brahms: Intermezzo in E-flat major, Op. 117 No. 1
+    http://piano-midi.de/midis/brahms/brahms_opus117_1.mid
+Chopin - Ballade No. 1
+    Frédéric Chopin: Ballade No. 1 in G minor, Op. 23
+    http://piano-midi.de/midis/chopin/chpn_op23.mid
+Chopin - Black Key Étude
+    Frédéric Chopin: Étude in G-flat major, Op. 10 No. 5 (Black Key)
+    http://piano-midi.de/midis/chopin/chpn_op10_e05.mid
+Chopin - Fantaisie-Impromptu
+    Frédéric Chopin: Fantaisie-Impromptu in C-sharp minor, Op. 66
+    http://piano-midi.de/midis/chopin/chpn_op66.mid
+Chopin - Heroic Polonaise
+    Frédéric Chopin: Polonaise in A-flat major, Op. 53 (Heroic)
+    http://piano-midi.de/midis/chopin/chpn_op53.mid
+Chopin - Nocturne in D-flat
+    Frédéric Chopin: Nocturne in D-flat major, Op. 27 No. 2
+    http://piano-midi.de/midis/chopin/chpn_op27_2.mid
+Chopin - Raindrop Prelude
+    Frédéric Chopin: Prelude in D-flat major, Op. 28 No. 15 (Raindrop)
+    http://piano-midi.de/midis/chopin/chpn-p15.mid
+Chopin - Revolutionary Étude
+    Frédéric Chopin: Étude in C minor, Op. 10 No. 12 (Revolutionary)
+    http://piano-midi.de/midis/chopin/chpn_op10_e12.mid
+Debussy - Clair de lune
+    Claude Debussy: Suite bergamasque, No. 3, Clair de lune
+    http://piano-midi.de/midis/debussy/deb_clai.mid
+Debussy - Doctor Gradus
+    Claude Debussy: Children's Corner, No. 1, Doctor Gradus ad Parnassum
+    http://piano-midi.de/midis/debussy/debussy_cc_1.mid
+Grieg - To Spring
+    Edvard Grieg: Lyric Pieces, Op. 43 No. 6, To Spring
+    http://piano-midi.de/midis/grieg/grieg_spring.mid
+Grieg - Wedding Day
+    Edvard Grieg: Lyric Pieces, Op. 65 No. 6, Wedding Day at Troldhaugen
+    http://piano-midi.de/midis/grieg/grieg_wedding.mid
+Haydn - Sonata in C
+    Joseph Haydn: Sonata in C major, Hob. XVI:35, first movement
+    http://piano-midi.de/midis/haydn/haydn_35_1.mid
+Liszt - Hungarian Rhapsody 2
+    Franz Liszt: Hungarian Rhapsody No. 2
+    http://piano-midi.de/midis/liszt/liz_rhap02.mid
+Liszt - La Campanella
+    Franz Liszt: Grandes études de Paganini, No. 3, La Campanella
+    http://piano-midi.de/midis/liszt/liz_et3.mid
+Liszt - Liebestraum
+    Franz Liszt: Liebestraum No. 3 in A-flat major
+    http://piano-midi.de/midis/liszt/liz_liebestraum.mid
+Mendelssohn - Gondola Song
+    Felix Mendelssohn: Songs without Words, Op. 19 No. 6, Venetian Gondola Song
+    http://piano-midi.de/midis/mendelssohn/mendel_op19_6.mid
+Mozart - Rondo alla Turca
+    Wolfgang Amadeus Mozart: Sonata in A major, K. 331, third movement, Alla Turca
+    http://piano-midi.de/midis/mozart/mz_331_3.mid
+Mozart - Sonata in C
+    Wolfgang Amadeus Mozart: Sonata in C major, K. 545, first movement
+    http://piano-midi.de/midis/mozart/mz_545_1.mid
+Schubert - Impromptu in G-flat
+    Franz Schubert: Impromptu in G-flat major, D. 899 No. 3
+    http://piano-midi.de/midis/schubert/schuim-3.mid
+Schubert - Moment musical 3
+    Franz Schubert: Moments musicaux, D. 780, No. 3 in F minor
+    http://piano-midi.de/midis/schubert/schumm-3.mid
+Schumann - Träumerei
+    Robert Schumann: Kinderszenen, Op. 15 No. 7, Träumerei (Reverie)
+    http://piano-midi.de/midis/schumann/scn15_7.mid

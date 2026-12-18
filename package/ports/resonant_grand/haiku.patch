@@ -40,7 +40,7 @@ index c0908da..fa90533 100644
  }
  }
 diff --git a/app/studio/checks.cpp b/app/studio/checks.cpp
-index d2be3db..9e69926 100644
+index d2be3db..d8b7626 100644
 --- a/app/studio/checks.cpp
 +++ b/app/studio/checks.cpp
 @@ -17,8 +17,7 @@ int selftest(const fs::path& dir){
@@ -53,7 +53,7 @@ index d2be3db..9e69926 100644
      s.snapshot(dir/"ui.png");
      s.mouse(437,423,true);s.mouseUp();s.snapshot(dir/"workshop.png");
      auto click=[&](float x,float y){s.mouse(x*s.workshopX,146+y*s.workshopY,true);s.mouseUp();};
-@@ -41,28 +40,56 @@ int selftest(const fs::path& dir){
+@@ -41,28 +40,57 @@ int selftest(const fs::path& dir){
          check(s.pick(44,110)==None,"Modal shields transport");
      }
      s.dialog=0;s.roll=true;s.snapshot(dir/"roll.png");s.roll=false;
@@ -79,6 +79,7 @@ index d2be3db..9e69926 100644
 -          "Switch back to Russian including messages");
 -    s.english=true;s.readLanguage(dir);
 -    check(!s.english,"Reload saved Russian preference");
++    s.noticeEnd=0; // or it might go between two drawings of one frame
 +    for(float k:{1.f,1.4305f}){
 +        // Painting only what changed must leave what painting it all does, but
 +        // for how a curve's edge is rounded where the clipping cuts it. And
@@ -126,6 +127,35 @@ index d2be3db..9e69926 100644
      for(int i=0;i<int(library().size());++i){
          s.applyPreset(i);s.writePreset(dir/"test.rgp");s.applyPreset(i+1);s.load(dir/"test.rgp");
          check(s.selected==i&&s.settings.hardness==library()[i].settings.hardness,"RGP save and load");
+@@ -88,6 +116,28 @@ int selftest(const fs::path& dir){
+           midiWord(loaded->song.events[1],5)==(0xb5|(64<<8)|(58<<16)),"MIDI OUT source channel and remap");
+     check(loaded->roll.size()==1&&loaded->roll[0].velocity==87&&loaded->roll[0].pitch==60&&
+           loaded->song.events[1].value==58,"MIDI roundtrip");
++    {
++        const fs::path own=host::music();
++        if(own.empty())log<<"--  No music with the piano: run it installed"<<std::endl;
++        else{
++            int count=0;bool fits=true;
++            for(const auto& file:fs::directory_iterator(own))if(file.path().extension()==".mid"){
++                const auto piece=loadMidi(file.path());++count;
++                for(const auto& n:piece->roll)fits=fits&&n.pitch>=21&&n.pitch<=108;
++            }
++            check(count==31&&fits,"The piano's music opens, within its 88 keys");
++            check(loadMidi(own/"Nefoxya - Étude.mid")->roll.size()==demo()->roll.size(),"The demo is among it");
++            Studio fresh;fresh.testing=true;
++            check(host::midiFolder(fresh.midiFolder,false)==own,"Opening begins in the piano's music");
++            fresh.load(own/"Bach - Prelude and Fugue in C.mid");
++            const fs::path packaged="/boot/system/data"; // which nothing can be written in
++            check(fresh.midiFolder==own&&host::midiFolder(packaged,false)==packaged&&
++                  host::midiFolder(packaged,true)!=packaged,"Saving begins where it can");
++            fresh.load(dir/"test.mid");
++            check(host::midiFolder(fresh.midiFolder,false)==dir&&host::midiFolder(fresh.midiFolder,true)==dir,
++                  "A dialog begins beside the file opened last");
++        }
++    }
+     auto preset=s.settings;preset.threads=1;preset.sampleRate=192000;preset.compactBridge=false;
+     preset.gain=.1;preset.partials=256;
+     s.writer.begin(loaded,preset,1,.2,true,dir/"test.wav",true);s.writer.join();
 diff --git a/app/studio/engine.cpp b/app/studio/engine.cpp
 index e540103..00afcb6 100644
 --- a/app/studio/engine.cpp
@@ -276,7 +306,7 @@ index e540103..00afcb6 100644
              // With no audio endpoint the transport can still drive MIDI OUT.
              deadline=std::max(begin,deadline)+std::chrono::duration_cast<Clock::duration>(period);
 diff --git a/app/studio/events.cpp b/app/studio/events.cpp
-index 8bfd1cc..318325a 100644
+index 8bfd1cc..69b0ebd 100644
 --- a/app/studio/events.cpp
 +++ b/app/studio/events.cpp
 @@ -8,11 +8,6 @@ namespace studio {
@@ -493,7 +523,7 @@ index 8bfd1cc..318325a 100644
      }
  }
  void Studio::menu(int id,Rect box){
-@@ -466,26 +424,16 @@ void Studio::selectOption(int i){
+@@ -466,26 +424,17 @@ void Studio::selectOption(int i){
  
  fs::path Studio::choose(int kind,bool save){
      stopNotes();
@@ -521,11 +551,30 @@ index 8bfd1cc..318325a 100644
 -        (save?OFN_OVERWRITEPROMPT:OFN_FILEMUSTEXIST);
 -    if(!(save?GetSaveFileNameW(&p):GetOpenFileNameW(&p)))return {};
 +    const auto path=host::choose(window,kind,save,kind==2?L"Export WAV":
-+        kind==1?(save?L"Save preset":L"Load preset"):(save?L"Save MIDI":L"Open MIDI"),name);
++        kind==1?(save?L"Save preset":L"Load preset"):(save?L"Save MIDI":L"Open MIDI"),name,
++        kind==0?host::midiFolder(midiFolder,save):fs::path());
 +    if(path.empty())return {};
      const auto ext=extension(path);
      if(ext!=Str(L".")+extensions[kind]&&!(kind==0&&ext==L".midi")){
          msg(tr(L"Нужно расширение .",L"Required file extension is .")+Str(extensions[kind]));return {};
+@@ -510,7 +459,7 @@ void Studio::file(bool save,bool voice){
+         if(voice){
+             writePreset(path);custom=path.stem().wstring();modified=false;dialog=0;
+         }else{
+-            saveMidi(path,*music);dirtyTake=false;
++            saveMidi(path,*music);dirtyTake=false;midiFolder=path.parent_path();
+         }
+         msg(tr(L"Сохранено   ·   ",L"Saved   ·   ")+path.filename().wstring());
+     }catch(const std::exception& e){msg(tr(L"Ошибка файла   ·   ",L"File error   ·   ")+errorText(unicode(e.what())),6);}
+@@ -545,7 +494,7 @@ void Studio::load(const fs::path& path){
+             if(recording){msg(tr(L"Сначала завершите запись",L"Stop recording first"));return;}
+             auto next=loadMidi(path);
+             if(!mayDiscard())return;
+-            allOff();music=next;loopFrom=0;loopTo=1;dirtyTake=false;live.tempo=1;live.position=0;
++            allOff();music=next;midiFolder=path.parent_path();loopFrom=0;loopTo=1;dirtyTake=false;live.tempo=1;live.position=0;
+             if(!settings.extendedBass&&std::any_of(music->roll.begin(),music->roll.end(),
+                 [](const auto& k){return k.pitch>=17&&k.pitch<21;})){
+                 settings.extendedBass=true;commit();
 diff --git a/app/studio/export.cpp b/app/studio/export.cpp
 index 6c65201..bf33ecf 100644
 --- a/app/studio/export.cpp
@@ -658,7 +707,7 @@ index cc502ec..a5a2093 100644
              {tr(L"Двойной щелчок по ручке",L"Double-click a knob"),tr(L"Восстановить значение пресета",L"Restore its preset value")}};
          for(int i=0;i<8;++i){
 diff --git a/app/studio/window.hpp b/app/studio/window.hpp
-index 1363c0b..dd75a41 100644
+index 1363c0b..7613306 100644
 --- a/app/studio/window.hpp
 +++ b/app/studio/window.hpp
 @@ -1,12 +1,6 @@
@@ -732,6 +781,14 @@ index 1363c0b..dd75a41 100644
      std::vector<Str> audioDevices,inputs,outputs,options;
      int firstOption=0,chosen=0;
      Rect popupBox,dragBox;
+@@ -165,6 +153,7 @@ struct Studio {
+     void bounce();
+     void snapshot(const fs::path& path);
+     fs::path choose(int kind,bool save);
++    fs::path midiFolder; // of the MIDI file last opened or saved
+     ~Studio(){disconnect();live.shutdown();}
+ };
+ }
 diff --git a/src/piano.cpp b/src/piano.cpp
 index a3c020b..a0ad7e6 100644
 --- a/src/piano.cpp
