@@ -2,7 +2,7 @@
 
 A version is the author's, and its revision, after the hyphen, is ours.
 
-## Unreleased
+## 12.1.0-5 (2026-12-18)
 
 Resonant Grand, Nefoxya's concert grand, on Haiku and air/OS.
 
