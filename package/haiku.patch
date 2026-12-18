@@ -40,7 +40,7 @@ index c0908da..fa90533 100644
  }
  }
 diff --git a/app/studio/checks.cpp b/app/studio/checks.cpp
-index d2be3db..d8b7626 100644
+index d2be3db..cc5568a 100644
 --- a/app/studio/checks.cpp
 +++ b/app/studio/checks.cpp
 @@ -17,8 +17,7 @@ int selftest(const fs::path& dir){
@@ -53,7 +53,7 @@ index d2be3db..d8b7626 100644
      s.snapshot(dir/"ui.png");
      s.mouse(437,423,true);s.mouseUp();s.snapshot(dir/"workshop.png");
      auto click=[&](float x,float y){s.mouse(x*s.workshopX,146+y*s.workshopY,true);s.mouseUp();};
-@@ -41,28 +40,57 @@ int selftest(const fs::path& dir){
+@@ -41,28 +40,63 @@ int selftest(const fs::path& dir){
          check(s.pick(44,110)==None,"Modal shields transport");
      }
      s.dialog=0;s.roll=true;s.snapshot(dir/"roll.png");s.roll=false;
@@ -82,13 +82,18 @@ index d2be3db..d8b7626 100644
 +    s.noticeEnd=0; // or it might go between two drawings of one frame
 +    for(float k:{1.f,1.4305f}){
 +        // Painting only what changed must leave what painting it all does, but
-+        // for how a curve's edge is rounded where the clipping cuts it. And
++        // for how a curve's edge is rounded where the clipping cuts it, which
++        // Haiku does more roughly than air/OS on the last pixel it leaves. And
 +        // painting it all must leave what drawing with no steps kept does,
 +        // unless a string sounds: it moves between the two.
 +        const int w=int(W*k),h=int(H*k);
 +        const BRegion all(BRect(0,0,w-1,h-1));
 +        gp::Bitmap kept(w,h);gp::Drawing shown;
 +        bool same=true,direct=true;double part=0;int frames=0;
++        auto cut=[&](const BRegion& r,int x,int y){
++            return r.Contains(BPoint(x,y))&&!(r.Contains(BPoint(x-1,y))&&r.Contains(BPoint(x+1,y))&&
++                r.Contains(BPoint(x,y-1))&&r.Contains(BPoint(x,y+1)));
++        };
 +        auto step=[&]{
 +            gp::Drawing next;
 +            {gp::Graphics g(next);g.Clear(0xff0f1110);g.ScaleTransform(k,k);Canvas c(g);s.draw(c);}
@@ -102,7 +107,8 @@ index d2be3db..d8b7626 100644
 +            const auto* d=static_cast<const uint32*>(plain.be()->Bits());
 +            const bool still=std::none_of(std::begin(s.glow),std::end(s.glow),[](float a){return a>.03f;});
 +            for(int32 i=0;i<kept.be()->BitsLength()/4;++i)for(int c=0;c<24;c+=8){
-+                same=same&&std::abs(int(a[i]>>c&255)-int(b[i]>>c&255))<=8;
++                const int off=std::abs(int(a[i]>>c&255)-int(b[i]>>c&255));
++                same=same&&(off<=8||(off<=32&&cut(changed,i%w,i/w)));
 +                direct=direct&&(!still||std::abs(int(d[i]>>c&255)-int(b[i]>>c&255))<=8);
 +            }
 +            for(int32 i=0;i<changed.CountRects();++i)part+=(changed.RectAt(i).Width()+1)*(changed.RectAt(i).Height()+1)/double(w*h);
@@ -127,7 +133,7 @@ index d2be3db..d8b7626 100644
      for(int i=0;i<int(library().size());++i){
          s.applyPreset(i);s.writePreset(dir/"test.rgp");s.applyPreset(i+1);s.load(dir/"test.rgp");
          check(s.selected==i&&s.settings.hardness==library()[i].settings.hardness,"RGP save and load");
-@@ -88,6 +116,28 @@ int selftest(const fs::path& dir){
+@@ -88,6 +122,28 @@ int selftest(const fs::path& dir){
            midiWord(loaded->song.events[1],5)==(0xb5|(64<<8)|(58<<16)),"MIDI OUT source channel and remap");
      check(loaded->roll.size()==1&&loaded->roll[0].velocity==87&&loaded->roll[0].pitch==60&&
            loaded->song.events[1].value==58,"MIDI roundtrip");
