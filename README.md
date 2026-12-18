@@ -8,7 +8,7 @@ A concert grand piano computed as it is played, for [Haiku](https://www.haiku-os
 [![licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 ![Haiku and air/OS](https://img.shields.io/badge/for-Haiku%20%C2%B7%20air%2FOS-f2cb5c)
 
-<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/resonant_grand/screenshot-1.png" width="820" alt="Resonant Grand playing a piece, its notes on the piano roll"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/resonant_grand/screenshot-1.png" width="820" alt="Resonant Grand playing Clair de lune, with its keys pressed and the controls of its action"></p>
 
 ## Features
 
@@ -16,6 +16,8 @@ A concert grand piano computed as it is played, for [Haiku](https://www.haiku-os
 - **Yours to build**: choose a preset, or make a piano of your own in the Workshop.
 - **MIDI**: play from a MIDI keyboard or the computer's, and open, record and save MIDI files.
 - **Music to begin with**: thirty classical pieces come with it.
+
+<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/resonant_grand/screenshot-2.png" width="820" alt="The same piece on the piano roll, its notes falling to the keys"></p>
 
 ## Install
 
