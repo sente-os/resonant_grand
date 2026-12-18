@@ -1,5 +1,5 @@
 #!/bin/bash
-NAME=resonant_grand VERSION=12.1.0 REVISION=2
+NAME=resonant_grand VERSION=12.1.0 REVISION=3
 SUMMARY="Resonant Grand, a physically modelled concert grand piano"
 DESCRIPTION="A concert grand whose strings, hammers, soundboard and room are \
 computed as it is played, with no recorded samples. Play it from a MIDI \

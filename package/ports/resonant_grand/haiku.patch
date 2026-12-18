@@ -40,7 +40,7 @@ index c0908da..fa90533 100644
  }
  }
 diff --git a/app/studio/checks.cpp b/app/studio/checks.cpp
-index d2be3db..c2a9493 100644
+index d2be3db..9e69926 100644
 --- a/app/studio/checks.cpp
 +++ b/app/studio/checks.cpp
 @@ -17,8 +17,7 @@ int selftest(const fs::path& dir){
@@ -53,7 +53,7 @@ index d2be3db..c2a9493 100644
      s.snapshot(dir/"ui.png");
      s.mouse(437,423,true);s.mouseUp();s.snapshot(dir/"workshop.png");
      auto click=[&](float x,float y){s.mouse(x*s.workshopX,146+y*s.workshopY,true);s.mouseUp();};
-@@ -41,28 +40,47 @@ int selftest(const fs::path& dir){
+@@ -41,28 +40,56 @@ int selftest(const fs::path& dir){
          check(s.pick(44,110)==None,"Modal shields transport");
      }
      s.dialog=0;s.roll=true;s.snapshot(dir/"roll.png");s.roll=false;
@@ -81,21 +81,29 @@ index d2be3db..c2a9493 100644
 -    check(!s.english,"Reload saved Russian preference");
 +    for(float k:{1.f,1.4305f}){
 +        // Painting only what changed must leave what painting it all does, but
-+        // for how a curve's edge is rounded where the clipping cuts it.
++        // for how a curve's edge is rounded where the clipping cuts it. And
++        // painting it all must leave what drawing with no steps kept does,
++        // unless a string sounds: it moves between the two.
 +        const int w=int(W*k),h=int(H*k);
 +        const BRegion all(BRect(0,0,w-1,h-1));
 +        gp::Bitmap kept(w,h);gp::Drawing shown;
-+        bool same=true;double part=0;int frames=0;
++        bool same=true,direct=true;double part=0;int frames=0;
 +        auto step=[&]{
 +            gp::Drawing next;
 +            {gp::Graphics g(next);g.Clear(0xff0f1110);g.ScaleTransform(k,k);Canvas c(g);s.draw(c);}
 +            BRegion changed=next.changed(shown);changed.IntersectWith(&all);
 +            next.paint(kept,changed);
 +            gp::Bitmap whole(w,h);next.paint(whole,all);
++            gp::Bitmap plain(w,h);
++            {gp::Graphics g(&plain);g.Clear(0xff0f1110);g.ScaleTransform(k,k);Canvas c(g);s.draw(c);}
 +            const auto* a=static_cast<const uint32*>(kept.be()->Bits());
 +            const auto* b=static_cast<const uint32*>(whole.be()->Bits());
-+            for(int32 i=0;same&&i<kept.be()->BitsLength()/4;++i)for(int c=0;c<24;c+=8)
++            const auto* d=static_cast<const uint32*>(plain.be()->Bits());
++            const bool still=std::none_of(std::begin(s.glow),std::end(s.glow),[](float a){return a>.03f;});
++            for(int32 i=0;i<kept.be()->BitsLength()/4;++i)for(int c=0;c<24;c+=8){
 +                same=same&&std::abs(int(a[i]>>c&255)-int(b[i]>>c&255))<=8;
++                direct=direct&&(!still||std::abs(int(d[i]>>c&255)-int(b[i]>>c&255))<=8);
++            }
 +            for(int32 i=0;i<changed.CountRects();++i)part+=(changed.RectAt(i).Width()+1)*(changed.RectAt(i).Height()+1)/double(w*h);
 +            ++frames;shown=std::move(next);
 +        };
@@ -112,6 +120,7 @@ index d2be3db..c2a9493 100644
 +        for(int id:{int(Browse),int(Devices),int(Info),0}){s.dialog=id;step();}
 +        s.workshop.open=true;step();s.workshop.open=false;step();
 +        check(same,"Painting what changed is painting it all");
++        check(direct,"Painting kept steps is drawing them");
 +        log<<"    "<<int(100*part/frames)<<"% of the window a frame"<<std::endl;
 +    }
      for(int i=0;i<int(library().size());++i){

@@ -129,7 +129,12 @@ void Drawing::paint(Bitmap& bitmap,const BRegion& where)const{
             now=step.clip.get();
             std::vector<const Clip*> chain;
             for(auto* c=now;c;c=c->under.get())chain.push_back(c);
+            // Haiku keeps one clipping a state, and draws in what it shares with
+            // those under it: the last step's goes first, and the next ones' is
+            // set in a state of its own, over the clip's.
+            v->ConstrainClippingRegion(nullptr);
             for(;!chain.empty();chain.pop_back(),++depth){v->PushState();chain.back()->apply(v);}
+            if(now){v->PushState();++depth;}
         }
         v->ConstrainClippingRegion(&in);step.draw(v);
     }
