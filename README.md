@@ -1,7 +1,8 @@
 # Resonant Grand
 
-**A concert grand piano computed as it is played, for [Haiku](https://www.haiku-os.org).**
+**A concert grand piano for [Haiku](https://www.haiku-os.org).**
 
+Resonant Grand computes its sound as it is played, with no recorded samples. It is
 [Nefoxya's app](https://github.com/cyrcule/ResonantGand), brought to Haiku by Sente.
 
 [![ci](https://img.shields.io/github/actions/workflow/status/sente-os/resonant_grand/ci.yml?branch=main&label=ci)](https://github.com/sente-os/resonant_grand/actions/workflows/ci.yml)
