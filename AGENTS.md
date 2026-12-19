@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Resonant Grand is Nefoxya's app, in C++, brought to Haiku and air/OS: a pinned
+Resonant Grand is Nefoxya's app, in C++, brought to Haiku: a pinned
 source, and our changes to it.
 
 ## Commands
