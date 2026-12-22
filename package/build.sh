@@ -1,13 +1,12 @@
 #!/bin/bash
-NAME=resonant_grand VERSION=12.1.0 REVISION=5 TITLE="Resonant Grand"
-SUMMARY="Resonant Grand, a physically modelled concert grand piano"
+NAME=resonant_grand VERSION=12.1.0 REVISION=5
+SUMMARY="A concert grand piano"
 DESCRIPTION="A concert grand whose strings, hammers, soundboard and room are \
 computed as it is played, with no recorded samples. Play it from a MIDI \
 keyboard or the computer's, choose among its presets or build a piano of your \
 own in the Workshop, open, record and save MIDI files, see them on a piano \
 roll, and export them as WAV. It comes with thirty classical pieces, made by \
 Bernd Krueger for piano-midi.de."
-CATEGORIES="audio"
 LICENSE="MIT;CC BY-SA 3.0 DE" COPYRIGHT="2026 Nefoxya"
 HOMEPAGE="https://github.com/cyrcule/ResonantGand"
 . "$(dirname "$0")/../lib.sh"
