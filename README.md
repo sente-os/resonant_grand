@@ -21,6 +21,8 @@ Resonant Grand computes its sound as it is played, with no recorded samples. It 
 
 <p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/resonant_grand/screenshot-2.png" width="820" alt="The same piece on the piano roll, its notes falling to the keys"></p>
 
+<p align="center"><img src="https://raw.githubusercontent.com/sente-os/packages/main/registry/resonant_grand/screenshot-3.png" width="820" alt="The library of presets, each a piano of its own"></p>
+
 ## Install
 
 On Haiku, 64-bit Intel or AMD:
