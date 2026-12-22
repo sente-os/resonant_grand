@@ -44,10 +44,6 @@ scripts/              to build it, and to work on its source
   or a piece is read before it is added, and goes in the package.
 - **A new version of the author's** is a new line in `package/source` and
   `VERSION`, with `REVISION` at 1; a change of ours alone raises `REVISION`.
-- A release is made by hand, *Release Resonant Grand* in its Actions.
-  `CHANGES.md` has an entry for it, which is its notes, by version and
-  revision: `## 12.1.0-5 (2026-12-20)`. A change a user meets adds its line
-  there in the same commit, under `## Unreleased` until the version is set.
 
 ## Trying it
 
