@@ -1,5 +1,14 @@
 # Changes
 
+## 12.1.0-6 (2026-12-22)
+
+Its package is made as every Sente app's is.
+
+### Changed
+
+- What the store shows of it, its title and category, comes from Sente's
+  registry, apart from its package.
+
 A version is the author's, and its revision, after the hyphen, is ours.
 
 ## 12.1.0-5 (2026-12-18)
